@@ -1,0 +1,68 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "DataDisplayCYD.ino"
+      - "lgfx_JC2432W328.hpp"
+      - "version.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core and libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@2.0.17
+          arduino-cli lib install "LovyanGFX" "ArduinoJson@6.21.5"
+
+      - name: Compile (ESP32 Dev Module, default partitions)
+        run: |
+          mkdir -p sketch/DataDisplayCYD
+          cp DataDisplayCYD.ino lgfx_JC2432W328.hpp sketch/DataDisplayCYD/
+          arduino-cli compile --fqbn esp32:esp32:esp32 --export-binaries sketch/DataDisplayCYD
+
+      - name: Collect binaries
+        run: |
+          OUT=sketch/DataDisplayCYD/build/esp32.esp32.esp32
+          ls -la "$OUT"
+          cp "$OUT/DataDisplayCYD.ino.bin" "$OUT/DataDisplayCYD.ino.bootloader.bin" "$OUT/DataDisplayCYD.ino.partitions.bin" .
+          if [ -f "$OUT/DataDisplayCYD.ino.merged.bin" ]; then cp "$OUT/DataDisplayCYD.ino.merged.bin" .; fi
+          BOOT=$(find "$HOME/.arduino15/packages/esp32" -name boot_app0.bin | head -1)
+          cp "$BOOT" boot_app0.bin
+
+      - name: Commit binaries to the repo (used by the web installer)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add DataDisplayCYD.ino.bin DataDisplayCYD.ino.bootloader.bin DataDisplayCYD.ino.partitions.bin boot_app0.bin
+          if [ -f DataDisplayCYD.ino.merged.bin ]; then git add DataDisplayCYD.ino.merged.bin; fi
+          if git diff --cached --quiet; then
+            echo "No binary changes"
+          else
+            git commit -m "Build firmware binaries [skip ci]"
+            git push
+          fi
+
+      - name: Publish release (OTA downloads the latest release asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          FILES="DataDisplayCYD.ino.bin"
+          if [ -f DataDisplayCYD.ino.merged.bin ]; then FILES="$FILES DataDisplayCYD.ino.merged.bin"; fi
+          if gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" $FILES --clobber
+          else
+            gh release create "v$VER" $FILES --title "v$VER" --notes "Firmware for Guition JC2432W328C (LovyanGFX + CST820 touch)." --latest
+          fi
