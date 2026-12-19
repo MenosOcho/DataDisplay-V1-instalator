@@ -8,17 +8,20 @@
 
 #include <WiFi.h>
 #include <Preferences.h>
-#include <TFT_eSPI.h>
-#include <SPI.h>
 #include "time.h"
-#include <XPT2046_Touchscreen.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 
+// LovyanGFX already declares FreeSans9pt7b/FreeSans12pt7b/FreeSansBold12pt7b/
+// FreeSansBold18pt7b globally (lgfx/v1/lgfx_fonts.hpp) - no extra font includes needed.
+#define LGFX_USE_V1
+#include <LovyanGFX.hpp>
+#include "lgfx_JC2432W328.hpp"
+
 // ================= GLOBÁLNÍ NASTAVENÍ (Musí být PRVNÍ) =================
-TFT_eSPI tft = TFT_eSPI();
+LGFX tft;
 Preferences prefs;
 bool isWhiteTheme = false;  // TEĎ JE TO TADY, TAKŽE TO VŠICHNI VIDÍ
 // ================= NOVÉ PROMĚNNÉ PRO HODINY =================
@@ -28,8 +31,8 @@ bool invertColors = false;  // NOVÁ PROMĚNNÁ: Invertování barev pro CYD des
 
 // ================= OTA UPDATE GLOBALS =================
 const char* FIRMWARE_VERSION = "1.5.0";  // AKTUÁLNÍ VERZE
-const char* VERSION_CHECK_URL = "https://raw.githubusercontent.com/lachimalaif/DataDisplay-V1-instalator/main/version.json";
-const char* FIRMWARE_URL = "https://github.com/lachimalaif/DataDisplay-V1-instalator/releases/latest/download/DataDisplayCYD.ino.bin";
+const char* VERSION_CHECK_URL = "https://raw.githubusercontent.com/MenosOcho/DataDisplay-V1-instalator/main/version.json";
+const char* FIRMWARE_URL = "https://github.com/MenosOcho/DataDisplay-V1-instalator/releases/latest/download/DataDisplayCYD.ino.bin";
 
 String availableVersion = "";  // Dostupná verze z GitHubu
 String downloadURL = "";       // URL pro stažení firmware (z version.json)
@@ -474,12 +477,7 @@ int lastNamedayDay = -1;
 int lastNamedayHour = -1;
 bool namedayValid = false;
 
-#define T_CS 33
-#define T_IRQ 36
-#define T_CLK 25
-#define T_DIN 32
-#define T_DOUT 39
-#define LCD_BL_PIN 21
+#define LCD_BL_PIN 27
 
 String countryToISO(String country) {
   country.toLowerCase();
@@ -516,8 +514,6 @@ String removeDiacritics(String input) {
   
   return output;
 }
-
-XPT2046_Touchscreen ts(T_CS, T_IRQ);
 
 const char* ntpServer = "pool.ntp.org";
 long gmtOffset_sec = 3600;
@@ -581,10 +577,6 @@ bool keyboardNumbers = false;
 bool keyboardShift = false;
 bool showPassword = false; // Výchozí stav: heslo je skryté (hvězdičky)
 
-const int TOUCH_X_MIN = 200;
-const int TOUCH_X_MAX = 3900;
-const int TOUCH_Y_MIN = 200;
-const int TOUCH_Y_MAX = 3900;
 const int SCREEN_WIDTH = 320;
 const int SCREEN_HEIGHT = 240;
 
@@ -743,6 +735,19 @@ const CityEntry chinaCities[] = {
   {"Xian", "Asia/Shanghai", 28800, 0},
 };
 
+const CityEntry argentinaCities[] = {
+  {"Buenos Aires", "America/Argentina/Buenos_Aires", -10800, 0},
+  {"Cordoba", "America/Argentina/Cordoba", -10800, 0},
+  {"Rosario", "America/Argentina/Buenos_Aires", -10800, 0},
+  {"Mendoza", "America/Argentina/Mendoza", -10800, 0},
+  {"La Plata", "America/Argentina/Buenos_Aires", -10800, 0},
+  {"San Miguel de Tucuman", "America/Argentina/Tucuman", -10800, 0},
+  {"Mar del Plata", "America/Argentina/Buenos_Aires", -10800, 0},
+  {"Salta", "America/Argentina/Salta", -10800, 0},
+  {"Santa Fe", "America/Argentina/Buenos_Aires", -10800, 0},
+  {"Olivos", "America/Argentina/Buenos_Aires", -10800, 0},
+};
+
 struct CountryEntry {
   const char* code;
   const char* name;
@@ -751,6 +756,7 @@ struct CountryEntry {
 };
 
 const CountryEntry countries[] = {
+  {"AR", "Argentina", argentinaCities, 10},
   {"AT", "Austria", austriaCities, 10},
   {"AU", "Australia", australiaCities, 10},
   {"CN", "China", chinaCities, 10},
@@ -763,7 +769,7 @@ const CountryEntry countries[] = {
   {"SK", "Slovakia", slovakCities, 10},
   {"US", "United States", unitedStatesCities, 15},
 };
-const int COUNTRIES_COUNT = 11;
+const int COUNTRIES_COUNT = 12;
 
 uint16_t getBgColor() { 
   if (themeMode == 0) return isWhiteTheme ? TFT_WHITE : TFT_BLACK;
@@ -1323,6 +1329,8 @@ http.begin("http://ip-api.com/json?fields=status,city,timezone,lat,lon");
                  detectedTimezone.indexOf("Brisbane") >= 0 || detectedTimezone.indexOf("Adelaide") >= 0 ||
                  detectedTimezone.indexOf("Perth") >= 0) {
         selectedCountry = "Australia";
+      } else if (detectedTimezone.indexOf("Argentina") >= 0) {
+        selectedCountry = "Argentina";
       } else {
         // Fallback pokud neznáme zónu
         if (selectedCountry == "") {
@@ -2465,7 +2473,7 @@ void drawDateAndWeek(const struct tm *ti)
   tft.fillRect(155, 160, 165, 80, getBgColor());
 
   char dateBuf[30];
-  strftime(dateBuf, sizeof(dateBuf), "%B %d, %Y", ti);
+  strftime(dateBuf, sizeof(dateBuf), "%d %B %Y", ti);
   tft.drawString(String(dateBuf), clockX, 175, 2);
 
   int weekNum = 0;
@@ -3697,8 +3705,19 @@ Serial.println(otaInstallMode);
 
 // ===== TFT LCD INITIALIZATION =====
   tft.init();
-  tft.setRotation(1);
-  
+  tft.setRotation(3);
+
+  // Touch calibration: the CST820's raw range falls a bit short of its nominal
+  // 0-240/0-320 extents on this unit, so screen-edge taps landed short (measured
+  // via ScreenAlignmentTest.ino). setTouchCalibrate() expects raw readings at the
+  // 4 corners of the *native* (pre-rotation) 240x320 panel, in order
+  // (0,0)/(0,319)/(239,0)/(239,319) - which for this board's touch offset_rotation
+  // correspond to the physical screen corners bottom-left/bottom-right/top-left/top-right.
+  {
+    uint16_t touchCal[8] = { 18, 9,   3, 308,   232, 9,   232, 308 };
+    tft.setTouchCalibrate(touchCal);
+  }
+
   // DŮLEŽITÉ: CYD má hardwarově invertovaný displej, takže logika je opačná:
   // invertColors=false (normální) → tft.invertDisplay(true) - kompenzuje hardware
   // invertColors=true (invertováno) → tft.invertDisplay(false) - nechat hardware
@@ -3719,10 +3738,8 @@ Serial.println(otaInstallMode);
   Serial.println("[SETUP] TFT initialized");
 
   // ===== TOUCHSCREEN INITIALIZATION =====
-  SPI.begin(T_CLK, T_DOUT, T_DIN);
-  ts.begin();
-  ts.setRotation(1);
-  
+  // Capacitive touch (CST820/CST816S) is initialized automatically by
+  // tft.init() above, via the touch driver attached in LGFX (lgfx_JC2432W328.hpp).
   Serial.println("[SETUP] Touchscreen initialized");
   
   // ===== UI INITIALIZATION =====
@@ -4164,17 +4181,15 @@ void loop() {
   }
 
   // 2. TOUCH HANDLING
-  if (ts.touched()) {
+  int32_t touchX, touchY;
+  if (tft.getTouch(&touchX, &touchY)) {
     if (millis() - lastTouchTime < 200) {
       return;
     }
     lastTouchTime = millis();
 
-    TS_Point p = ts.getPoint();
-    int x = map(p.x, TOUCH_X_MIN, TOUCH_X_MAX, 0, SCREEN_WIDTH);
-    int y = map(p.y, TOUCH_Y_MIN, TOUCH_Y_MAX, 0, SCREEN_HEIGHT);
-    x = constrain(x, 0, SCREEN_WIDTH - 1);
-    y = constrain(y, 0, SCREEN_HEIGHT - 1);
+    int x = constrain((int)touchX, 0, SCREEN_WIDTH - 1);
+    int y = constrain((int)touchY, 0, SCREEN_HEIGHT - 1);
 
     switch (currentState) {
       case CLOCK: {
