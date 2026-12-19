@@ -18,7 +18,15 @@ CST820/CST816S por I2C y el backlight en otro pin.
 
 ## Estado
 
-Los `.bin` precompilados, `manifest.json` e `index.html` siguen siendo los
-del proyecto original (placa resistiva) y **no sirven para la JC2432W328C**.
-Hay que compilar `DataDisplayCYD.ino` con Arduino IDE (board package ESP32,
-librerías LovyanGFX y ArduinoJson).
+Los `.bin`, `manifest.json` e `index.html` de este fork corresponden a la
+JC2432W328C. Un workflow de GitHub Actions (`.github/workflows/build.yml`)
+compila el `.ino` y publica el release; la actualización OTA de la placa
+descarga `releases/latest/download/DataDisplayCYD.ino.bin` de este fork.
+
+Instalador web (Chrome o Edge): https://menosocho.github.io/DataDisplay-V1-instalator/
+
+## Vista del display
+
+Firmware corriendo en la Guition JC2432W328C:
+
+![DataDisplay en la JC2432W328C](display-preview.jpg)
