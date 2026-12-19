@@ -1,32 +1,32 @@
-# DataDisplay-V1-instalator (fork para Guition JC2432W328C)
+# DataDisplay-V1-instalator (fork for Guition JC2432W328C)
 
-Fork de [lachimalaif/DataDisplay-V1-instalator](https://github.com/lachimalaif/DataDisplay-V1-instalator).
+Fork of [lachimalaif/DataDisplay-V1-instalator](https://github.com/lachimalaif/DataDisplay-V1-instalator).
 
-El proyecto original está hecho para la CYD clásica ESP32-2432S028
-(ILI9341 + touch resistivo XPT2046, librería TFT_eSPI).
+The original project targets the classic CYD ESP32-2432S028
+(ILI9341 + resistive XPT2046 touch, TFT_eSPI library).
 
-Este fork lo porta a la **Guition JC2432W328C**: misma familia (ESP32 con
-display ILI9341 de 2,8", 240x320), pero con touch capacitivo
-CST820/CST816S por I2C y el backlight en otro pin.
+This fork ports it to the **Guition JC2432W328C**: same family (ESP32 with a
+2.8" 240x320 ILI9341 display), but with a CST820/CST816S capacitive touch
+controller over I2C and the backlight on a different pin.
 
-## Cambios respecto al original
+## Changes from the original
 
-- LovyanGFX en lugar de TFT_eSPI (`lgfx_JC2432W328.hpp`)
-- Touch capacitivo con calibración propia
-- Argentina agregada a la lista de países y ciudades
-- URLs de OTA apuntando a este fork
+- LovyanGFX instead of TFT_eSPI (`lgfx_JC2432W328.hpp`)
+- Capacitive touch with its own calibration
+- Argentina added to the country and city list
+- OTA URLs pointing to this fork
 
-## Estado
+## Status
 
-Los `.bin`, `manifest.json` e `index.html` de este fork corresponden a la
-JC2432W328C. Un workflow de GitHub Actions (`.github/workflows/build.yml`)
-compila el `.ino` y publica el release; la actualización OTA de la placa
-descarga `releases/latest/download/DataDisplayCYD.ino.bin` de este fork.
+The `.bin` files, `manifest.json` and `index.html` in this fork are built for
+the JC2432W328C. A GitHub Actions workflow (`.github/workflows/build.yml`)
+compiles the `.ino` and publishes the release; the board's OTA update
+downloads `releases/latest/download/DataDisplayCYD.ino.bin` from this fork.
 
-Instalador web (Chrome o Edge): https://menosocho.github.io/DataDisplay-V1-instalator/
+Web installer (Chrome or Edge): https://menosocho.github.io/DataDisplay-V1-instalator/
 
-## Vista del display
+## Display preview
 
-Firmware corriendo en la Guition JC2432W328C:
+Firmware running on the Guition JC2432W328C:
 
-![DataDisplay en la JC2432W328C](display-preview.jpg)
+![DataDisplay on the JC2432W328C](display-preview.jpg)
